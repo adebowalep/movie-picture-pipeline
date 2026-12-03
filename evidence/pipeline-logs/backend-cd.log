@@ -1,0 +1,44 @@
+Excerpts from GitHub Actions run https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040
+Filtered lines; the full log is on GitHub while it is retained.
+
+===== Test
+test_app.py::test_movies_endpoint_returns_200 PASSED                     [ 33%]
+test_app.py::test_movies_endpoint_returns_json PASSED                    [ 66%]
+test_app.py::test_movies_endpoint_returns_valid_data PASSED              [100%]
+============================== 3 passed in 0.08s ===============================
+
+===== Build and push
+[command]/usr/bin/docker buildx build --cache-from type=gha,scope=backend --cache-to type=gha,mode=max,scope=backend --iidfile /home/runner/work/_temp/docker-actions-toolkit-lI0a8k/build-iidfile-319a084b4a.txt --attest type=provenance,disabled=true --tag 108556354928.dkr.ecr.us-east-1.amazonaws.com/backend:cf1f8a3b8dc89b1ea1eae1473a297cc18504ea44 --metadata-file /home/runner/work/_temp/docker-acti
+#13 pushing manifest for 108556354928.dkr.ecr.us-east-1.amazonaws.com/backend:cf1f8a3b8dc89b1ea1eae1473a297cc18504ea44@sha256:4400aa74c9665b0fc5f7c5a7d673e2c817d1726dec1c7f4bbef00c0429ed0645
+|                                   DescribeImages                                    |
++--------+----------------------------------------------------------------------------+
+|  digest|  sha256:4400aa74c9665b0fc5f7c5a7d673e2c817d1726dec1c7f4bbef00c0429ed0645   |
+|  pushed|  2026-12-03T20:56:38.815000+00:00                                          |
+||                                       tags                                        ||
+|+-----------------------------------------------------------------------------------+|
+||  cf1f8a3b8dc89b1ea1eae1473a297cc18504ea44                                         ||
+||  1ee12987fa772bc1c1bdd7fe16130f827f80f69a                                         ||
+
+===== Deploy to EKS
+service/backend unchanged
+deployment.apps/backend configured
+deployment "backend" successfully rolled out
+NAME       READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                                                                                           SELECTOR
+backend    1/1     1            1           14m   backend      108556354928.dkr.ecr.us-east-1.amazonaws.com/backend:cf1f8a3b8dc89b1ea1eae1473a297cc18504ea44    app=backend
+frontend   1/1     1            1           11m   frontend     108556354928.dkr.ecr.us-east-1.amazonaws.com/frontend:cf1f8a3b8dc89b1ea1eae1473a297cc18504ea44   app=frontend
+NAME                        READY   STATUS      RESTARTS   AGE   IP          NODE                         NOMINATED NODE   READINESS GATES
+backend-76cbfb7cd-nqr9l     0/1     Completed   0          14m   10.0.1.74   ip-10-0-1-225.ec2.internal   <none>           <none>
+backend-86bc6bd996-5lmkc    1/1     Running     0          14s   10.0.1.69   ip-10-0-1-225.ec2.internal   <none>           <none>
+frontend-6bd6974c56-skq67   1/1     Running     0          98s   10.0.1.81   ip-10-0-1-225.ec2.internal   <none>           <none>
+NAME         TYPE           CLUSTER-IP       EXTERNAL-IP                                                               PORT(S)        AGE
+backend      LoadBalancer   172.20.229.199   a39bbd12c3c844c21943e03e907fdf7a-1562633969.us-east-1.elb.amazonaws.com   80:30976/TCP   14m
+frontend     LoadBalancer   172.20.71.151    a3e0b5933d02342208e11e6dca2a827a-1149168430.us-east-1.elb.amazonaws.com   80:31139/TCP   11m
+kubernetes   ClusterIP      172.20.0.1       <none>                                                                    443/TCP        38m
+
+===== Verify deployment
+deployment.apps/backend condition met
+Running image: 108556354928.dkr.ecr.us-east-1.amazonaws.com/backend:cf1f8a3b8dc89b1ea1eae1473a297cc18504ea44
+OK: http://a39bbd12c3c844c21943e03e907fdf7a-1562633969.us-east-1.elb.amazonaws.com/movies returned:
+      "title": "Top Gun: Maverick"
+      "title": "Sonic the Hedgehog"
+      "title": "A Quiet Place"

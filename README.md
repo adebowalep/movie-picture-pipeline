@@ -17,6 +17,8 @@ Deployment URLs during verification (they stop working once the AWS resources ar
 
 ![Frontend listing movies from the deployed backend](evidence/application/frontend-movie-list.jpg)
 
+Screenshots of the whole deployment are in the [project gallery](docs/PORTFOLIO.md).
+
 Per-criterion detail is in [docs/RUBRIC-COMPLIANCE.md](docs/RUBRIC-COMPLIANCE.md).
 
 ## Architecture

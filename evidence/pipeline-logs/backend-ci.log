@@ -1,0 +1,13 @@
+Excerpts from GitHub Actions run https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47180704244
+Filtered lines; the full log is on GitHub while it is retained.
+
+===== Test
+test_app.py::test_movies_endpoint_returns_200 PASSED                     [ 33%]
+test_app.py::test_movies_endpoint_returns_json PASSED                    [ 66%]
+test_app.py::test_movies_endpoint_returns_valid_data PASSED              [100%]
+============================== 3 passed in 0.08s ===============================
+
+===== Build
+      "title": "Top Gun: Maverick"
+      "title": "Sonic the Hedgehog"
+      "title": "A Quiet Place"

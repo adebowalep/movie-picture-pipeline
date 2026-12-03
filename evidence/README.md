@@ -10,6 +10,8 @@ Only genuine captures belong here. What to capture is listed in the [runbook](..
 | `aws-eks/` | Active cluster and ready node |
 | `kubernetes/` | Nodes, deployments, pods, rollout status, services |
 | `application/` | Deployed `/movies` response and frontend list; `local-docker-frontend.png` is the earlier **local** run |
+| `portfolio/` | Captioned set shown in the [project gallery](../docs/PORTFOLIO.md) |
+| `pipeline-logs/` | Filtered excerpts from the GitHub Actions logs |
 | `local-verification/` | Logs from local container runs |
 
 Screenshots taken in an embedded browser do not show the address bar; the URLs are listed in the root README.

@@ -1,0 +1,52 @@
+Excerpts from GitHub Actions run https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321102
+Filtered lines; the full log is on GitHub while it is retained.
+
+===== Lint
+> frontend@1.0.0 lint
+> eslint .
+
+===== Test
+PASS src/components/__tests__/App.test.js (5.117 s)
+PASS src/components/__tests__/MovieList.test.js (5.141 s)
+Test Suites: 2 passed, 2 total
+Tests:       3 passed, 3 total
+
+===== Build and push
+OK: http://a39bbd12c3c844c21943e03e907fdf7a-1562633969.us-east-1.elb.amazonaws.com/movies returned:
+      "title": "Top Gun: Maverick"
+      "title": "Sonic the Hedgehog"
+      "title": "A Quiet Place"
+[command]/usr/bin/docker buildx build --build-arg REACT_APP_MOVIE_API_URL=http://a39bbd12c3c844c21943e03e907fdf7a-1562633969.us-east-1.elb.amazonaws.com --cache-from type=gha,scope=frontend --cache-to type=gha,mode=max,scope=frontend --iidfile /home/runner/work/_temp/docker-actions-toolkit-EuRc4l/build-iidfile-a3a61d7f21.txt --attest type=provenance,disabled=true --tag 108556354928.dkr.ecr.us-east
+#12 pushing manifest for 108556354928.dkr.ecr.us-east-1.amazonaws.com/frontend:cf1f8a3b8dc89b1ea1eae1473a297cc18504ea44@sha256:bf8e46ead465825825b62bac50a60a6cbd39614f0bde06bf1f42e2ab8718fcc8
+|                                   DescribeImages                                    |
++--------+----------------------------------------------------------------------------+
+|  digest|  sha256:bf8e46ead465825825b62bac50a60a6cbd39614f0bde06bf1f42e2ab8718fcc8   |
+|  pushed|  2026-12-03T20:59:21.719000+00:00                                          |
+||                                       tags                                        ||
+|+-----------------------------------------------------------------------------------+|
+||  cf1f8a3b8dc89b1ea1eae1473a297cc18504ea44                                         ||
+||  1ee12987fa772bc1c1bdd7fe16130f827f80f69a                                         ||
+
+===== Deploy to EKS
+service/frontend unchanged
+deployment.apps/frontend configured
+deployment "frontend" successfully rolled out
+NAME       READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES                                                                                           SELECTOR
+backend    1/1     1            1           12m     backend      108556354928.dkr.ecr.us-east-1.amazonaws.com/backend:1ee12987fa772bc1c1bdd7fe16130f827f80f69a    app=backend
+frontend   1/1     1            1           9m59s   frontend     108556354928.dkr.ecr.us-east-1.amazonaws.com/frontend:cf1f8a3b8dc89b1ea1eae1473a297cc18504ea44   app=frontend
+NAME                        READY   STATUS    RESTARTS   AGE   IP          NODE                         NOMINATED NODE   READINESS GATES
+backend-76cbfb7cd-nqr9l     1/1     Running   0          12m   10.0.1.74   ip-10-0-1-225.ec2.internal   <none>           <none>
+frontend-6bd6974c56-skq67   1/1     Running   0          13s   10.0.1.81   ip-10-0-1-225.ec2.internal   <none>           <none>
+NAME         TYPE           CLUSTER-IP       EXTERNAL-IP                                                               PORT(S)        AGE
+backend      LoadBalancer   172.20.229.199   a39bbd12c3c844c21943e03e907fdf7a-1562633969.us-east-1.elb.amazonaws.com   80:30976/TCP   12m
+frontend     LoadBalancer   172.20.71.151    a3e0b5933d02342208e11e6dca2a827a-1149168430.us-east-1.elb.amazonaws.com   80:31139/TCP   10m
+kubernetes   ClusterIP      172.20.0.1       <none>                                                                    443/TCP        36m
+
+===== Verify deployment
+deployment.apps/frontend condition met
+Running image: 108556354928.dkr.ecr.us-east-1.amazonaws.com/frontend:cf1f8a3b8dc89b1ea1eae1473a297cc18504ea44
+Frontend is serving at http://a3e0b5933d02342208e11e6dca2a827a-1149168430.us-east-1.elb.amazonaws.com
+rendered: Top Gun: Maverick
+rendered: Sonic the Hedgehog
+rendered: A Quiet Place
+details loaded: Top Gun: Maverick
