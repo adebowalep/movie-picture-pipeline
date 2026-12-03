@@ -1,0 +1,17 @@
+name: Setup frontend
+description: Set up Node.js (version from .nvmrc), restore the npm cache and install dependencies.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js with npm cache
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: starter/frontend/.nvmrc
+        cache: npm
+        cache-dependency-path: starter/frontend/package-lock.json
+
+    - name: Install dependencies
+      shell: bash
+      working-directory: starter/frontend
+      run: npm ci --no-audit --no-fund
