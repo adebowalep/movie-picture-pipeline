@@ -1,0 +1,21 @@
+name: Setup backend
+description: Set up Python 3.10, restore the Pipenv cache and install locked dependencies.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python with Pipenv cache
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.10"
+        cache: pipenv
+        cache-dependency-path: starter/backend/Pipfile.lock
+
+    - name: Install Pipenv
+      shell: bash
+      run: pip install pipenv==2026.10.4
+
+    - name: Install dependencies
+      shell: bash
+      working-directory: starter/backend
+      run: pipenv install --dev --deploy
