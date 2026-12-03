@@ -1,412 +1,185 @@
 # Movie Picture Pipeline
 
-You've been brought on as the DevOps resource for a development team that manages a web application that is a catalog of Movie Picture movies. They're in dire need of automating their development workflows in hopes of accelerating their release cycle. They'd like to use Github Actions to automate testing, building and deploying their applications to an existing Kubernetes cluster.
+CI/CD for a movie catalog web application: a React frontend and a Flask API, tested and containerised by GitHub Actions, published to Amazon ECR and deployed to Amazon EKS.
 
-The team's project is comprised of 2 application.
+## Status
 
-1. A frontend UI built written in Typescript, using the React framework
-2. A backend API written in Python using the Flask framework.
+| State | What |
+|---|---|
+| **Verified on GitHub Actions** | Both CI workflows, on pull requests and manual runs; frontend and backend path filters; composite actions; PR comments |
+| **Verified locally** | Lint, tests and forced-failure cases for both apps; Docker builds; browser test of frontend against backend; `actionlint` and `shellcheck`; Kustomize output against Kubernetes schemas; `terraform fmt` and `validate` |
+| **Configured, not yet run** | Both CD workflows (held on the [`cd/deployment`](https://github.com/adebowalep/movie-picture-pipeline/tree/cd/deployment) branch until AWS exists), AWS infrastructure, ECR pushes, EKS deployments, post-deployment smoke tests |
+| **Optional extras implemented** | Composite actions, Docker layer caching, job summaries and pull request comments, post-deployment smoke tests |
 
-In the `starter` folder, you'll find 2 folders, one named `frontend` and one named `backend`, where each application's source code is maintained. Your job is to use the team's [existing documentation](./starter/frontend/frontend-development-notes) and create CI/CD pipelines to meet the teams' needs.
+Per-criterion detail is in [docs/RUBRIC-COMPLIANCE.md](docs/RUBRIC-COMPLIANCE.md).
 
-## Deliverables
+## Architecture
 
-### Frontend
-
-1. A Continuous Integration workflow that:
-   1. Runs on `pull_requests` against the `main` branch,only when code in the frontend application changes.
-   2. Is able to be run on-demand (i.e. manually without needing to push code)
-   3. Runs the following jobs in parallel:
-      1. Runs a linting job that fails if the code doesn't adhere to eslint rules
-      2. Runs a test job that fails if the test suite doesn't pass
-   4. Runs a build job only if the lint and test jobs pass and successfully builds the application
-2. A Continuous Deployment workflow that:
-   1. Runs on `push` against the `main` branch, only when code in the frontend application changes.
-   2. Is able to be run on-demand (i.e. manually without needing to push code)
-   3. Runs the same lint/test jobs as the Continuous Integration workflow
-   4. Runs a build job only when the lint and test jobs pass
-      1. The built docker image should be tagged with the git sha
-   5. Runs a deploy job that applies the Kubernetes manifests to the provided cluster.
-      1. The manifest should deploy the newly created tagged image
-      2. The tag applied to the image should be the git SHA of the commit that triggered the build
-
-### Backend
-
-1. A Continuous Integration workflow that:
-   1. Runs on `pull_requests` against the `main` branch,only when code in the frontend application changes.
-   2. Is able to be run on-demand (i.e. manually without needing to push code)
-   3. Runs the following jobs in parallel:
-      1. Runs a linting job that fails if the code doesn't adhere to eslint rules
-      2. Runs a test job that fails if the test suite doesn't pass
-   4. Runs a build job only if the lint and test jobs pass and successfully builds the application
-2. A Continuous Deployment workflow that:
-   1. Runs on `push` against the `main` branch, only when code in the frontend application changes.
-   2. Is able to be run on-demand (i.e. manually without needing to push code)
-   3. Runs the same lint/test jobs as the Continuous Integration workflow
-   4. Runs a build job only when the lint and test jobs pass
-      1. The built docker image should be tagged with the git sha
-   5. Runs a deploy job that applies the Kubernetes manifests to the provided cluster.
-      1. The manifest should deploy the newly created tagged image
-      2. The tag applied to the image should be the git SHA of the commit that triggered the build
-
-**⚠️ NOTE**
-Once you begin work on Continuous Deployment, you'll need to first setup the AWS and Kubernetes environment. Follow the [instructions below](#setting-up-continuous-deployment-environment)  instructions only when you're ready to start testing your deployments.
-
-## Setting up Continuous Deployment environment
-
-Only complete these steps once you've finished your Continuous Integration pipelines for the frontend and backend applications. This section is meant to create a Kubernetes environment for you to deploy the applications to and verify the deployment step.
-
-First we need to prep the AWS account with the necessary infrastructure for deploying the frontend and backend applications. As the focus of this course is building the CI/CD pipelines, we won't be requiring you to setup all of the underlying AWS and Kubernetes infrastructure. This will be done for you with the provided Terraform and helper scripts. As there are costs associated with running this infrastucture, **REMEMBER** to destroy everything before stopping work. Everything can be recreated, and the pipeline work you'll be doing is all saved in this repository.
-
-### Create AWS infrastructure with Terraform
-
-1. Export your AWS credentials from the Cloud Gateway
-2. Use the commands below to run the Terraform and type `yes` after reviewing the expected changes
-
-```bash
-cd setup/terraform
-terraform apply
+```mermaid
+flowchart LR
+    Dev[Developer] -->|pull request / push| GH[GitHub]
+    GH --> GA[GitHub Actions]
+    GA -->|lint + test, then| D[Docker Buildx]
+    D -->|image tagged with git SHA| ECR[(Amazon ECR)]
+    GA -->|kustomize + kubectl| EKS
+    ECR -->|image pull| EKS
+    subgraph EKS[Amazon EKS: namespace default]
+        FE[frontend pod :3000]
+        BE[backend pod :5000]
+    end
+    U[User's browser] -->|HTTP 80 via load balancer| FE
+    U -->|GET /movies via load balancer| BE
 ```
 
-4. Take note of the Terraform outputs. You'll need these later as you work on the project. You can always retrieve these values later with this command
+The browser calls the backend directly. The frontend never talks to it from inside the cluster, so `REACT_APP_MOVIE_API_URL` must be the backend's **public** load balancer URL. It is compiled into the JavaScript bundle at build time. The backend enables CORS for this cross-origin call.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `starter/frontend` | React 18 app (Node 18.14, npm, ESLint, Jest), Dockerfile, Kustomize manifests |
+| `starter/backend` | Flask API (Python 3.10, Pipenv, Flake8, Pytest, uWSGI), Dockerfile, Kustomize manifests |
+| `.github/workflows` | Two CI and two CD workflows |
+| `.github/actions` | `setup-frontend` and `setup-backend` composite actions |
+| `.github/scripts` | Load balancer wait, API smoke test, browser test, CI report |
+| `setup/terraform` | VPC, EKS, node group, ECR repositories, CI IAM user |
+| `docs`, `evidence` | Runbook, rubric matrix, audit notes, submission evidence |
+
+## Pipelines
+
+The two CD workflows and their scripts are on the `cd/deployment` branch until the AWS infrastructure exists; merging them is step 4 of the [runbook](docs/DEPLOYMENT-RUNBOOK.md).
+
+| Workflow | File | Automatic trigger | Jobs |
+|---|---|---|---|
+| Frontend Continuous Integration | `frontend-ci.yaml` | pull request to `main` | lint ∥ test → build → report |
+| Backend Continuous Integration | `backend-ci.yaml` | pull request to `main` | lint ∥ test → build → report |
+| Frontend Continuous Deployment | `frontend-cd.yaml` | push to `main` | lint ∥ test → build and push → deploy → verify |
+| Backend Continuous Deployment | `backend-cd.yaml` | push to `main` | lint ∥ test → build and push → deploy → verify |
+
+All four also run on demand (`workflow_dispatch`).
+
+**Path filters.** A workflow runs automatically only when its application (`starter/<app>/**`), its own workflow file, its setup action or the shared scripts change. A frontend-only change does not start a backend pipeline.
+
+**Failure behaviour.** `build` declares `needs: [lint, test]`, `deploy` needs `build`, and `verify` needs `deploy`. A failed job stops everything after it.
+
+**What the jobs prove**
+
+- CI `build` starts the freshly built container and requests it before passing.
+- Frontend CD first checks that the backend URL is public and that `/movies` answers, then builds with it.
+- CD `build` confirms the pushed tag exists in ECR.
+- `verify` checks the running image tag, then backend: `GET /movies` returns a non-empty list; frontend: a headless Chrome loads the page, asserts every movie from the API is rendered, opens one movie's details, and saves a screenshot as a workflow artifact.
+
+**Supply chain and permissions.** Third-party actions are pinned to commit SHAs. The workflow token is read-only, except the CI `report` job, which may comment on pull requests. Concurrency cancels superseded CI runs and queues deployments.
+
+## Configuration
+
+GitHub → Settings → Secrets and variables → Actions.
+
+| Name | Type | Required | Purpose |
+|---|---|---|---|
+| `AWS_ACCESS_KEY_ID` | secret | CD | Access key of `github-action-user` |
+| `AWS_SECRET_ACCESS_KEY` | secret | CD | Its secret key |
+| `AWS_SESSION_TOKEN` | secret | only with temporary credentials | Session token |
+| `AWS_REGION` | variable | no (default `us-east-1`) | Region. Terraform is fixed to `us-east-1` |
+| `EKS_CLUSTER_NAME` | variable | no (default `cluster`) | Cluster name |
+| `REACT_APP_MOVIE_API_URL` | variable | no | Overrides the backend URL. CI defaults to `http://localhost:5000`; CD discovers the `backend` load balancer. Leave it unset unless you have a stable DNS name |
+
+GitHub OIDC would be preferable to long-lived keys, but the course environment provisions an IAM user and is not expected to allow creating an OIDC provider (not tested). Delete the access key when you finish.
+
+## Local development
+
+Backend:
 
 ```bash
-cd setup/terraform
-terraform output
+cd starter/backend && pipenv install --dev && pipenv run lint && pipenv run test
 ```
 
-### Generate AWS access keys for Github Actions
-
-1. Once everything is created, you'll need to generate AWS credentials for the IAM user account that Github Actions will use in order to interact with your AWS account.
-2. Launch the Cloud Gateway and go to the IAM service.
-3. Under users, you should only see the `github-action-user` user account
-4. Click the account and go to `Security Credentials`
-5. Under `Access keys`  select `Create access key`
-6. Select `Application running outside AWS` and click `Next`, then `Create access key` to finish creating the keys
-7. On the last page, make sure to copy/paste these keys for storing in Github Secrets
-![image](https://user-images.githubusercontent.com/57732284/221991526-ec4af661-b200-48cd-9087-6f1b3b9820b3.png)
-
-### Add Github Action user to Kubernetes
-
-Now that the cluster and all AWS resources have been created, you'll need to add the `github-action-user` IAM user ARN to the Kubernetes configuration that will allow that user to execute `kubectl` commands against the cluster.
-
-1. Run the `init.sh` helper script in the `setup` folder
+Frontend (Node version from `.nvmrc`):
 
 ```bash
-cd setup
-./init.sh
+cd starter/frontend && npm ci && npm run lint && CI=true npm test -- --watch=false
 ```
 
-2. The script will download a tool, add the IAM user ARN to the authentication configuration, indicate a `Done` status, then it'll remove the tool
-
-## Dependencies
-
-We've provided the below list of dependencies to assist in the case you'd like to run any of the work locally. Local development issues, however, are not supported as we cannot control the environment as we can in the online workspace.
-
-All of the tools below will be available in the workspace
-
-* [docker](https://docs.docker.com/desktop/install/debian/) - Used to build the frontend and backend applications
-* [kubectl](https://kubernetes.io/docs/tasks/tools/) - Used to apply the kubernetes manifests
-* [pipenv](https://pipenv.pypa.io/en/latest/install/#pragmatic-installation-of-pipenv) - Used for mananging Python version and dependencies
-* [nvm](https://github.com/nvm-sh/nvm#installing-and-updating) - Used for managing NodeJS versions
-* [tfswitch](https://tfswitch.warrensbox.com/Install/) Used for managing Terraform versions
-* [kustomize](https://kubectl.docs.kubernetes.io/installation/kustomize/) Used for building the Kubernetes manifests dynamically in the CI environment
-* [jq](https://stedolan.github.io/jq/download/) for parsing JSON more easily on the command line
-
-## Frontend Development notes
-
-### Running tests
-
-While in the frontend directory, perform the following steps:
+Both in containers. macOS uses port 5000 for AirPlay, so the backend is published on 5055:
 
 ```bash
-# Use correct NodeJS version
-nvm use
-
-# Install dependencies
-npm ci
-
-# Run the tests interactively. You'll need to press `a` to run the tests
-npm test
-
-# OR simulate running the tests in a CI environment
-CI=true npm test
-
-
-# Expected output
-PASS src/components/__tests__/MovieList.test.js
-PASS src/components/__tests__/App.test.js
-
-Test Suites: 2 passed, 2 total
-Tests:       3 passed, 3 total
-Snapshots:   0 total
-Time:        1.33 s
-Ran all test suites.
-```
-
-To simulate a failure in the test coverage, which will be needed to ensure your CI/CD pipeline fails on bad tests, set the MOVIE_HEADING variable before the command like so:
-
-```bash
-FAIL_TEST=true CI=true npm test
-```
-
-As the test is expecting the heading to contain a certain value, we can simulate a failure by changing it with an inline or environment variable. If you use the environment variable, make sure to unset it when you're done testing
-
-```bash
-# Expect tests to fail with this set to anything except Movie List
-export FAIL_TEST=true
-CI=true npm test
-
-# Expect tests to be passing again
-unset MOVIE_HEADING
-CI=true npm test
+docker build -t mp-backend starter/backend
 ```
 
 ```bash
-# Expected failure output
-FAIL src/components/__tests__/App.test.js
-  ● renders Movie List heading
-
-    TestingLibraryElementError: Unable to find an element with the text: messed_up. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
-
-    Ignored nodes: comments, script, style
-    <body>
-      <div>
-        <div>
-          <h1>
-            Movie List
-          </h1>
-          <ul />
-        </div>
-      </div>
-    </body>
-
-       8 | test('renders Movie List heading', () => {
-       9 |   render(<App />);
-    > 10 |   const linkElement = screen.getByText(movieHeading);
-         |                              ^
-      11 |   expect(linkElement).toBeInTheDocument();
-      12 | });
-      13 |
-
-      at Object.getElementError (node_modules/@testing-library/react/node_modules/@testing-library/dom/dist/config.js:37:19)
-      at allQuery (node_modules/@testing-library/react/node_modules/@testing-library/dom/dist/query-helpers.js:76:38)
-      at query (node_modules/@testing-library/react/node_modules/@testing-library/dom/dist/query-helpers.js:52:17)
-      at getByText (node_modules/@testing-library/react/node_modules/@testing-library/dom/dist/query-helpers.js:95:19)
-      at Object.<anonymous> (src/components/__tests__/App.test.js:10:30)
-
-PASS src/components/__tests__/MovieList.test.js
+docker build --build-arg=REACT_APP_MOVIE_API_URL=http://localhost:5055 -t mp-frontend starter/frontend
 ```
-
-### Running linter
-
-When there are no linting errors, the output won't return any errors
 
 ```bash
-npm run lint
-
-# Expected output
-> frontend@1.0.0 lint
-> eslint .
+docker run -d --rm --name mp-backend -p 5055:5000 mp-backend
 ```
-
-To simulate linting errors, you can run the linting command like so:
 
 ```bash
-FAIL_LINT=true npm run lint
-
-# Expected output
-> frontend@1.0.0 lint
-> eslint .
-
-
-/home/kirby/udacity/ci-cd/project/solution/frontend/src/components/MovieDetails.js
-  4:24  error  'movie' is missing in props validation     react/prop-types
-  7:70  error  'movie.id' is missing in props validation  react/prop-types
-
-✖ 2 problems (2 errors, 0 warnings)
+docker run -d --rm --name mp-frontend -p 3000:3000 mp-frontend
 ```
 
-### Build and run
+Open <http://localhost:3000>, then `docker stop mp-frontend mp-backend`.
 
-For local development without docker, the developers use the following commands:
+To confirm the gates work, `FAIL_LINT=true npm run lint`, `FAIL_TEST=true CI=true npm test`, `pipenv run lint-fail` and `FAIL_TEST=true pipenv run test` must all fail.
+
+## Deploying
+
+First-time setup, evidence capture and teardown are in the [deployment runbook](docs/DEPLOYMENT-RUNBOOK.md). **The infrastructure costs money while it exists.**
+
+## Releasing a new version
+
+1. Create a branch and open a pull request against `main`. CI runs for the changed application.
+2. Merge when green. CD builds `<ecr-repo>:<commit SHA>`, pushes it and rolls it out.
+3. Check the run summary for the commit and URL.
+
+Images are identified only by commit SHA. `kustomize edit set image` changes the runner's checkout and is never committed.
+
+**Roll back**
 
 ```bash
-cd starter/frontend
-
-# Install dependencies
-npm ci
-
-# Run local development server with hot reloading and point to the backend default
-REACT_APP_MOVIE_API_URL=http://localhost:5000 npm start
+kubectl rollout undo deployment/backend -n default
 ```
 
-To build the frontend application for a production deployment, they use the following commands:
+Use `deployment/frontend` for the frontend. The next push redeploys from `main`, so revert the bad commit too.
+
+## Validating a deployment
 
 ```bash
-# Build the image
-# NOTE: Make sure the image is built with the URL of the backend system.
-# The URL below would be the default backend URL when running locally
-docker build --build-arg=REACT_APP_MOVIE_API_URL=http://localhost:5000 --tag=mp-frontend:latest .
-
-docker run --name mp-frontend -p 3000:3000 -d mp-frontend]
-
-# Open the browser to localhost:3000 and you should see the list of movies,
-# provided the backend is already running and available on localhost:5000
+kubectl get deployments,pods,svc -n default
 ```
-
-### Deploy Kubernetes manifests
-
-In order to build the Kubernetes manifests correctly, the team uses `kustomize` in the following way:
 
 ```bash
-cd starter/frontend/k8s
-# Make sure you're kubeconfig is configured for the EKS cluster, i.e.
-# aws eks update-kubeconfig
-
-# Set the image tag to the newer version
-# ℹ️ Don't commit any changes to the manifests that this command introduces
-kustomize edit set image frontend=<ECR_REPO_URL>:<NEW_TAG_HERE>
-
-# Apply the manifests to the cluster
-kustomize build | kubectl apply -f -
+curl -f "$(.github/scripts/wait-for-lb.sh backend)/movies"
 ```
 
-## Backend Development notes
+Open the frontend load balancer URL; the three movies must be listed.
 
-### Running tests
+## Troubleshooting
 
-While in the backend directory, perform the following steps:
+| Symptom | Cause and fix |
+|---|---|
+| `Configure AWS credentials` fails | Secrets missing, wrong, or temporary keys without `AWS_SESSION_TOKEN` or expired |
+| `kubectl` says unauthorized or forbidden | The EKS access entry is missing. Re-check `terraform apply`. The CI user may only act in namespace `default` |
+| Frontend CD times out waiting for `backend` | Deploy the backend first, then re-run the frontend workflow |
+| Page loads with no movies | The bundle has an old backend URL (for example after recreating the cluster). Unset or update `REACT_APP_MOVIE_API_URL` and re-run Frontend CD |
+| Pods `Pending` | `kubectl describe pod`. The single `t3.small` node has limited capacity |
+| `ImagePullBackOff` | Image tag missing in ECR, or the manifests were applied by hand without setting the image |
+| `kubectl get nodes` shows nothing after a lab session expired | The replacement node failed to bootstrap. Terminate the stuck instance during an active session; the node group launches a new one |
 
-```bash
-# Install dependencies
-pipenv install
+## Destroying AWS resources
 
-# Run the tests
-pipenv run test
+Delete the load balancer services **first**, otherwise they can block VPC deletion. Full procedure and verification: [runbook, teardown](docs/DEPLOYMENT-RUNBOOK.md#teardown).
 
-# Expected output
-================================================================== test session starts ==================================================================
-platform linux -- Python 3.10.6, pytest-7.2.1, pluggy-1.0.0 -- /home/kirby/.local/share/virtualenvs/backend-AXGg_iGk/bin/python
-cachedir: .pytest_cache
-rootdir: /home/kirby/udacity/cd12354-build-ci-cd-pipelines-monitoring-and-logging/project/solution/backend
-collected 3 items
+## Changes from the starter
 
-test_app.py::test_movies_endpoint_returns_200 PASSED                                                                                              [ 33%]
-test_app.py::test_movies_endpoint_returns_json PASSED                                                                                             [ 66%]
-test_app.py::test_movies_endpoint_returns_valid_data PASSED                                                                                       [100%]
-```
+- Dockerfiles: non-root users, `.dockerignore` files, pinned Pipenv, exec-form backend command.
+- Manifests: readiness and liveness probes, resource requests and limits, restricted security context.
+- Terraform: the CI user's `ecr:*`, `eks:*`, `ec2:*` policy and cluster-admin access were narrowed to ECR push on the two repositories, `eks:DescribeCluster`, and edit rights in `default`. This replaces `setup/init.sh`, which grants `system:masters` and is not needed.
+- `CODEOWNERS` points at the repository owner.
+- Application source and dependency lock files are unchanged.
 
-To simulate failing the backend tests, run the following command:
+Known limitations and dependency findings are in [docs/AUDIT.md](docs/AUDIT.md).
 
-```bash
-FAIL_TEST=true pipenv run test
+## License and attribution
 
-# Expected output
-==================================================================== test session starts ====================================================================
-platform linux -- Python 3.10.6, pytest-7.2.1, pluggy-1.0.0 -- /home/kirby/.local/share/virtualenvs/backend-AXGg_iGk/bin/python
-cachedir: .pytest_cache
-rootdir: /home/kirby/udacity/ci-cd/project/solution/backend
-collected 3 items
-
-test_app.py::test_movies_endpoint_returns_200 FAILED                                                                                                  [ 33%]
-test_app.py::test_movies_endpoint_returns_json PASSED                                                                                                 [ 66%]
-test_app.py::test_movies_endpoint_returns_valid_data PASSED                                                                                           [100%]
-
-========================================================================= FAILURES ==========================================================================
-_____________________________________________________________ test_movies_endpoint_returns_200 ______________________________________________________________
-
-    def test_movies_endpoint_returns_200():
-        with app.test_client() as client:
-            status_code = os.getenv("FAIL_TEST", 200)
-            response = client.get("/movies/")
->           assert response.status_code == status_code
-E           AssertionError: assert 200 == 'true'
-E            +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
-
-test_app.py:9: AssertionError
-================================================================== short test summary info ==================================================================
-FAILED test_app.py::test_movies_endpoint_returns_200 - AssertionError: assert 200 == 'true'
-================================================================ 1 failed, 2 passed in 0.11s ================================================================
-```
-
-### Running linter
-
-When there are no linting errors, there won't be any output.
-
-```bash
-pipenv run lint
-# No output
-```
-
-To simulate linting errors, you can run the linting command below. The command overrides our lint configuration and will error if any lines are over 88 characters.
-
-```bash
-pipenv run lint-fail
-
-# Expected output
-./movies/__init__.py:7:89: E501 line too long (120 > 88 characters)
-./movies/__init__.py:9:89: E501 line too long (101 > 88 characters)
-./movies/movies_api.py:7:89: E501 line too long (120 > 88 characters)
-./movies/movies_api.py:9:89: E501 line too long (101 > 88 characters)
-./movies/resources.py:16:89: E501 line too long (117 > 88 characters)
-```
-
-### Build and run
-
-For local development without docker, the developers use the following commands to build and run the backend application:
-
-```bash
-cd starter/backend
-
-# Install dependencies
-pipenv install
-
-# Run application
-pipenv run serve
-```
-
-For production deployments, the team uses the following commands to build and run the Docker image.
-
-```bash
-cd starter/backend
-
-# Build the image
-docker build --tag mp-backend:latest .
-
-# Run the image
-docker run -p 5000:5000 --name mp-backend -d mp-backend
-
-# Check the running application
-curl http://localhost:5000/movies
-
-# Review logs
-docker logs -f mp-backend
-
-# Expected output
-{"movies":[{"id":"123","title":"Top Gun: Maverick"},{"id":"456","title":"Sonic the Hedgehog"},{"id":"789","title":"A Quiet Place"}]}
-
-# Stop the application
-docker stop
-```
-
-### Deploy Kubernetes manifests
-
-In order to build the Kubernetes manifests correctly, the team uses `kustomize` in the following way:
-
-```bash
-cd starter/backend/k8s
-# Make sure you're kubeconfig is configured for the EKS cluster, i.e.
-# aws eks update-kubeconfig
-
-# Set the image tag to the newer version
-# ℹ️ Don't commit any changes to the manifests that this command introduces
-kustomize edit set image backend=<ECR_REPO_URL>:<NEW_TAG_HERE>
-
-# Apply the manifests to the cluster
-kustomize build | kubectl apply -f -
-```
-
-## License
-
-[License](LICENSE.md)
+Starter application and infrastructure code © Udacity, Inc. See [LICENSE.md](LICENSE.md).

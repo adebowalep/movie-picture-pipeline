@@ -1,0 +1,41 @@
+$ npm run lint
+
+> frontend@1.0.0 lint
+> eslint .
+
+exit 0
+
+$ CI=true npm test -- --watch=false
+
+> frontend@1.0.0 test
+> react-scripts test --transformIgnorePatterns --watch=false
+
+PASS src/components/__tests__/MovieList.test.js (25.21 s)
+PASS src/components/__tests__/App.test.js (25.103 s)
+
+Test Suites: 2 passed, 2 total
+Tests:       3 passed, 3 total
+Snapshots:   0 total
+Time:        40.321 s
+Ran all test suites.
+exit 0
+
+$ FAIL_LINT=true npm run lint   (must fail)
+
+> frontend@1.0.0 lint
+> eslint .
+
+
+/app/src/components/MovieDetails.js
+  4:24  error  'movie' is missing in props validation     react/prop-types
+  7:70  error  'movie.id' is missing in props validation  react/prop-types
+
+✖ 2 problems (2 errors, 0 warnings)
+
+exit 1
+
+$ FAIL_TEST=true CI=true npm test -- --watch=false   (must fail)
+  ● renders Movie List heading
+Test Suites: 1 failed, 1 passed, 2 total
+Tests:       1 failed, 2 passed, 3 total
+exit 1

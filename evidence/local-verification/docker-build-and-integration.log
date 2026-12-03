@@ -1,0 +1,39 @@
+$ docker build -t mp-backend:local starter/backend
+sha256:c6a1f74b0ad50a722449fbaf60fe403acb43e78723d5544d0ff9468af481a682
+exit 0
+$ docker build --build-arg=REACT_APP_MOVIE_API_URL=http://localhost:5055 -t mp-frontend:local starter/frontend
+sha256:117844c6a19bc75dcce943cfa25916ba821c4228bb8f8e82123dcf9843c5daac
+exit 0
+
+$ smoke-movies.sh http://localhost:5055
+OK: http://localhost:5055/movies returned:
+{
+  "movies": [
+    {
+      "id": "123",
+      "title": "Top Gun: Maverick"
+    },
+    {
+      "id": "456",
+      "title": "Sonic the Hedgehog"
+    },
+    {
+      "id": "789",
+      "title": "A Quiet Place"
+    }
+  ]
+}
+exit 0
+
+$ frontend-e2e.cjs http://localhost:3055 http://localhost:5055
+rendered: Top Gun: Maverick
+rendered: Sonic the Hedgehog
+rendered: A Quiet Place
+details loaded: Top Gun: Maverick
+exit 0
+
+$ frontend-e2e.cjs with a different API URL than the one built in (must fail)
+::error::frontend integration test failed: page.waitForResponse: Timeout 60000ms exceeded while waiting for event "response"
+exit 1
+
+container users: backend uid 1000, frontend uid 1000
