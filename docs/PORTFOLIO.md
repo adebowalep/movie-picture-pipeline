@@ -12,9 +12,10 @@ Captured on 2026-12-03 from the live deployment on AWS. Architecture and design 
 
 ## The running application
 
+![Deployed frontend with its load balancer address](../evidence/application/frontend-with-address-bar.png)
 ![Frontend listing movies](../evidence/portfolio/app/app-frontend-list.png)
 ![Movie details loaded from the API](../evidence/portfolio/app/app-frontend-details.png)
-![Backend movie list](../evidence/portfolio/app/app-api-movies.png)
+![Backend movie list](../evidence/application/backend-movies-json-view.png)
 ![Backend movie by ID](../evidence/portfolio/app/app-api-movie-by-id.png)
 
 ## CI/CD in GitHub Actions

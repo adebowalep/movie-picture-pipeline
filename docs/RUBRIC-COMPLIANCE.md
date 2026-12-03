@@ -58,7 +58,7 @@ One earlier [Frontend CD run](https://github.com/adebowalep/movie-picture-pipeli
 | `amazon-ecr-login` and image push tagged with SHA | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321102); [image tags](../evidence/aws-ecr/frontend-image-tags.jpg) | |
 | Kustomize deployment to EKS with `kubectl` | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321102); [workloads and rollout](../evidence/kubernetes/workloads-and-rollout.jpg) | |
 | Correct backend URL as build argument | PASS | Build log shows `--build-arg REACT_APP_MOVIE_API_URL=` set to the backend load balancer | |
-| Working frontend showing movies | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321102) browser test; [screenshot](../evidence/application/frontend-movie-list.jpg) | Screenshot with URL bar |
+| Working frontend showing movies | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321102) browser test; [screenshot with address bar](../evidence/application/frontend-with-address-bar.png) | |
 | Runs without errors | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321102), [manual run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47204910422): all jobs green; [screenshot](../evidence/frontend-cd/push-run.jpg) | |
 
 ## Backend CD: `.github/workflows/backend-cd.yaml`
@@ -72,7 +72,7 @@ One earlier [Frontend CD run](https://github.com/adebowalep/movie-picture-pipeli
 | AWS credentials from Secrets, none hard-coded | PASS | `configure-aws-credentials` reads `secrets.*` | |
 | `amazon-ecr-login` and image push tagged with SHA | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040); [image tags](../evidence/aws-ecr/backend-image-tags.jpg) | |
 | Kustomize deployment to EKS with `kubectl` | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040); [workloads and rollout](../evidence/kubernetes/workloads-and-rollout.jpg) | |
-| Working `/movies` endpoint | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040) smoke test; [screenshot](../evidence/application/backend-movies-api.jpg) | Screenshot with URL bar |
+| Working `/movies` endpoint | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040) smoke test; [JSON response](../evidence/application/backend-movies-json-view.png) | Screenshot with URL bar |
 | Runs without errors | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040), [manual run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47204905250): all jobs green; [screenshot](../evidence/backend-cd/push-run.jpg) | |
 
 ## Security and evidence
