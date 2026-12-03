@@ -6,10 +6,16 @@ CI/CD for a movie catalog web application: a React frontend and a Flask API, tes
 
 | State | What |
 |---|---|
-| **Verified on GitHub Actions** | Both CI workflows, on pull requests and manual runs; frontend and backend path filters; composite actions; PR comments |
-| **Verified locally** | Lint, tests and forced-failure cases for both apps; Docker builds; browser test of frontend against backend; `actionlint` and `shellcheck`; Kustomize output against Kubernetes schemas; `terraform fmt` and `validate` |
-| **Configured, not yet run** | Both CD workflows (held on the [`cd/deployment`](https://github.com/adebowalep/movie-picture-pipeline/tree/cd/deployment) branch until AWS exists), AWS infrastructure, ECR pushes, EKS deployments, post-deployment smoke tests |
-| **Optional extras implemented** | Composite actions, Docker layer caching, job summaries and pull request comments, post-deployment smoke tests |
+| **Verified on GitHub Actions and AWS** (2026-12-03) | All four workflows; ECR pushes tagged with the commit SHA; EKS rollouts; `/movies` smoke test; browser test of the deployed frontend |
+| **Verified locally** | Forced lint and test failures; Docker builds; `actionlint` and `shellcheck`; Kubernetes schema validation; `terraform fmt` and `validate` |
+| **Not demonstrated** | A deliberately failing run on GitHub; rollback |
+
+Deployment URLs during verification (they stop working once the AWS resources are destroyed):
+
+- Frontend: <http://a3e0b5933d02342208e11e6dca2a827a-1149168430.us-east-1.elb.amazonaws.com>
+- Backend API: <http://a39bbd12c3c844c21943e03e907fdf7a-1562633969.us-east-1.elb.amazonaws.com/movies>
+
+![Frontend listing movies from the deployed backend](evidence/application/frontend-movie-list.jpg)
 
 Per-criterion detail is in [docs/RUBRIC-COMPLIANCE.md](docs/RUBRIC-COMPLIANCE.md).
 
@@ -46,8 +52,6 @@ The browser calls the backend directly. The frontend never talks to it from insi
 | `docs`, `evidence` | Runbook, rubric matrix, audit notes, submission evidence |
 
 ## Pipelines
-
-The two CD workflows and their scripts are on the `cd/deployment` branch until the AWS infrastructure exists; merging them is step 4 of the [runbook](docs/DEPLOYMENT-RUNBOOK.md).
 
 | Workflow | File | Automatic trigger | Jobs |
 |---|---|---|---|

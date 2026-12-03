@@ -9,68 +9,65 @@ While the stack exists you pay for the EKS control plane, one `t3.small` node, t
 ## 1. Preconditions
 
 - All local checks pass (see the README).
-- Enough lab session time and budget remain.
-- You are using an IAM user with administrator access, not the `voclabs` federated role. Export its keys in your own shell; never write them to a file in this repository.
+- Enough lab session time and budget remain (allow two hours).
+
+## 2. Provision infrastructure in AWS CloudShell
+
+CloudShell uses the console session, so no administrator access keys are needed. This is the route used on 2026-12-03. A local terminal with equivalent permissions also works.
 
 ```bash
-aws sts get-caller-identity
-```
-
-## 2. Provision infrastructure
-
-```bash
-terraform -chdir=setup/terraform init
+mkdir -p /tmp/tfbin && cd /tmp/tfbin && curl -sSfO https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip && curl -sSfO https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_SHA256SUMS && grep linux_amd64 terraform_1.9.8_SHA256SUMS | sha256sum -c && unzip -oq terraform_1.9.8_linux_amd64.zip && cd ~
 ```
 
 ```bash
-terraform -chdir=setup/terraform validate
+git clone https://github.com/adebowalep/movie-picture-pipeline.git ~/mpp
 ```
 
 ```bash
-terraform -chdir=setup/terraform plan -out=tfplan
+export TF_DATA_DIR=/tmp/tfdata PATH=/tmp/tfbin:$PATH && cd ~/mpp/setup/terraform
 ```
-
-Review the plan: one VPC, one EKS cluster named `cluster`, one node, two ECR repositories, the CI IAM user and its policy. Then:
 
 ```bash
-terraform -chdir=setup/terraform apply tfplan
+terraform init
 ```
 
-Keep `setup/terraform/terraform.tfstate` safe until teardown is complete. It is gitignored. `init` may add one platform checksum to `.terraform.lock.hcl`; that is expected.
+```bash
+terraform plan -out=tfplan
+```
+
+```bash
+terraform apply tfplan
+```
+
+The state file `~/mpp/setup/terraform/terraform.tfstate` stays in CloudShell's persistent home directory. Keep it until teardown. Files under `/tmp` disappear when the session ends; repeat the first, third and fourth commands in a new session.
 
 You do **not** need `setup/init.sh`: Terraform grants the CI user access through an EKS access entry.
 
 ## 3. Add the secrets
 
-Create an access key for `github-action-user` (IAM console → Users → Security credentials). Then add the secrets to the repository. Each command prompts for the value.
+Create an access key for `github-action-user` (IAM console → Users → Security credentials). Each command below prompts for the value.
 
 ```bash
-gh secret set AWS_ACCESS_KEY_ID
+gh secret set AWS_ACCESS_KEY_ID --repo adebowalep/movie-picture-pipeline
 ```
 
 ```bash
-gh secret set AWS_SECRET_ACCESS_KEY
+gh secret set AWS_SECRET_ACCESS_KEY --repo adebowalep/movie-picture-pipeline
 ```
 
-## 4. Merge the deployment pipelines
+## 4. Deploy
 
-The CD workflows wait on the `cd/deployment` branch so they cannot run before AWS exists. Merge **only after steps 2 and 3**:
+A merge to `main` that changes an application deploys it. To deploy on demand:
 
 ```bash
-gh pr create --base main --head cd/deployment --title "Add continuous deployment pipelines" --body "Adds the frontend and backend deployment workflows with post-deployment verification."
+gh workflow run "Backend Continuous Deployment"
 ```
-
-```bash
-gh pr merge cd/deployment --merge
-```
-
-The merge starts both CD workflows. The frontend one waits up to about 20 minutes for the backend to be reachable; if it times out, re-run it after Backend CD is green:
 
 ```bash
 gh workflow run "Frontend Continuous Deployment"
 ```
 
-To exercise path filters again later, open a pull request that touches only one application.
+Deploy the backend first on a new cluster: the frontend build waits for the backend load balancer.
 
 ## 5. Capture evidence
 
@@ -128,18 +125,10 @@ Before committing screenshots, check that no access keys are visible. Commit the
 
 ## Teardown
 
-Confirm you are in the right account and cluster first.
+Run in AWS CloudShell. Prepare the shell as in step 2 (reinstall Terraform and run `terraform init` if `/tmp` was cleared). Confirm the account and cluster first.
 
 ```bash
-aws sts get-caller-identity
-```
-
-```bash
-kubectl config current-context
-```
-
-```bash
-terraform -chdir=setup/terraform state list
+aws sts get-caller-identity && aws eks update-kubeconfig --name cluster --region us-east-1 && terraform state list
 ```
 
 1. Delete the services so AWS removes their load balancers:
@@ -148,75 +137,49 @@ terraform -chdir=setup/terraform state list
 kubectl delete svc frontend backend -n default
 ```
 
-2. Wait a few minutes until both lists are empty of this project's load balancers:
+2. After a few minutes this should return an empty list:
 
 ```bash
 aws elb describe-load-balancers --region us-east-1 --query 'LoadBalancerDescriptions[].LoadBalancerName'
 ```
 
+3. Delete the hand-made `github-action-user` access key; Terraform cannot delete a user that still has one.
+
 ```bash
-aws elbv2 describe-load-balancers --region us-east-1 --query 'LoadBalancers[].LoadBalancerName'
+for k in $(aws iam list-access-keys --user-name github-action-user --query 'AccessKeyMetadata[].AccessKeyId' --output text); do aws iam delete-access-key --user-name github-action-user --access-key-id "$k"; done
 ```
 
-3. Delete the `github-action-user` access key you created by hand. Terraform cannot delete a user that still has one. List the key IDs, then delete each:
+4. Destroy the Terraform resources, including both ECR repositories and their images. Review the list before typing `yes`.
 
 ```bash
-aws iam list-access-keys --user-name github-action-user
-```
-
-```bash
-aws iam delete-access-key --user-name github-action-user --access-key-id REPLACE_WITH_KEY_ID
-```
-
-4. Destroy the Terraform resources. This also deletes both ECR repositories and their images.
-
-```bash
-terraform -chdir=setup/terraform destroy
+terraform destroy
 ```
 
 5. Verify nothing remains:
 
 ```bash
-aws eks list-clusters --region us-east-1
+aws eks list-clusters --region us-east-1; aws ecr describe-repositories --region us-east-1 --query 'repositories[].repositoryName'; aws ec2 describe-vpcs --region us-east-1 --filters Name=tag:Name,Values=udacity --query 'Vpcs[].VpcId'; aws ec2 describe-instances --region us-east-1 --filters Name=instance-state-name,Values=pending,running,stopping,stopped --query 'Reservations[].Instances[].InstanceId'; aws ec2 describe-security-groups --region us-east-1 --filters 'Name=group-name,Values=k8s-elb-*' --query 'SecurityGroups[].GroupId'
+```
+
+6. Remove the GitHub secrets (from your own terminal):
+
+```bash
+gh secret delete AWS_ACCESS_KEY_ID --repo adebowalep/movie-picture-pipeline
 ```
 
 ```bash
-aws ecr describe-repositories --region us-east-1 --query 'repositories[].repositoryName'
-```
-
-```bash
-aws ec2 describe-instances --region us-east-1 --filters Name=instance-state-name,Values=pending,running,stopping,stopped --query 'Reservations[].Instances[].InstanceId'
-```
-
-```bash
-aws ec2 describe-vpcs --region us-east-1 --filters Name=tag:Name,Values=udacity --query 'Vpcs[].VpcId'
-```
-
-```bash
-aws ec2 describe-security-groups --region us-east-1 --filters 'Name=group-name,Values=k8s-elb-*' --query 'SecurityGroups[].GroupId'
-```
-
-6. Remove the GitHub secrets, and any temporary administrator user you created for Terraform:
-
-```bash
-gh secret delete AWS_ACCESS_KEY_ID
-```
-
-```bash
-gh secret delete AWS_SECRET_ACCESS_KEY
+gh secret delete AWS_SECRET_ACCESS_KEY --repo adebowalep/movie-picture-pipeline
 ```
 
 Delete only resources belonging to this project.
 
 ## Resource record
 
-Fill in during deployment.
-
 | Resource | Identifier | Created | Deleted |
 |---|---|---|---|
-| EKS cluster and node group | | | |
-| VPC | | | |
-| ECR `frontend`, `backend` | | | |
-| IAM `github-action-user`, policy, roles | | | |
-| Load balancers (created by Kubernetes) | | | |
-| `github-action-user` access key | | | |
+| EKS cluster and node group | `cluster`, `udacity` | 2026-12-03 | |
+| VPC | tag `Name=udacity` | 2026-12-03 | |
+| ECR repositories | `frontend`, `backend` | 2026-12-03 | |
+| IAM user, policy, roles | `github-action-user`, `github-action-user-permission`, `eks_cluster_role`, `udacity-node-group` | 2026-12-03 | |
+| Load balancers (created by Kubernetes) | services `frontend`, `backend` | 2026-12-03 | |
+| `github-action-user` access key | created by hand | 2026-12-03 | |

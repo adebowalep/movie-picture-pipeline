@@ -2,10 +2,14 @@
 
 Only genuine captures belong here. What to capture is listed in the [runbook](../docs/DEPLOYMENT-RUNBOOK.md#5-capture-evidence).
 
-| Folder | State |
+| Folder | Contents (captured 2026-12-03) |
 |---|---|
-| `local-verification/` | Logs from local container runs (2026-12-03) |
-| `application/` | `local-docker-frontend.png`: **local Docker run, not the cloud deployment** |
-| `frontend-ci/`, `backend-ci/` | Screenshots of successful runs on GitHub (2026-12-03) |
-| `frontend-cd/`, `backend-cd/` | Empty until deployments have run |
-| `aws-ecr/`, `aws-eks/`, `kubernetes/` | Empty until AWS is deployed |
+| `frontend-ci/`, `backend-ci/` | Successful pull request and manual runs |
+| `frontend-cd/`, `backend-cd/` | Successful deployment runs |
+| `aws-ecr/` | Repositories and SHA-tagged images |
+| `aws-eks/` | Active cluster and ready node |
+| `kubernetes/` | Nodes, deployments, pods, rollout status, services |
+| `application/` | Deployed `/movies` response and frontend list; `local-docker-frontend.png` is the earlier **local** run |
+| `local-verification/` | Logs from local container runs |
+
+Screenshots taken in an embedded browser do not show the address bar; the URLs are listed in the root README.

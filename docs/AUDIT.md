@@ -29,6 +29,7 @@ Terraform creates a VPC with one public and one private subnet, an EKS 1.35 clus
 | README: backend triggers refer to the frontend; ESLint named for the backend; broken documentation link; `FAIL_TEST` text mentions `MOVIE_HEADING` | README rewritten; pipelines follow the source and rubric |
 | `frontend-development-notes.md` and README say TypeScript; the code is JavaScript | Left in place, noted here |
 | Course text says to run `init.sh`; Terraform already uses an access entry | Not needed |
+| Runner's branded Chrome upgrades public HTTP pages to HTTPS; the first deployed browser test failed against the HTTP-only load balancer (reproduced locally by forcing HTTPS-first) | Test uses Playwright's Chromium and reports navigation errors |
 | Lock file holds one platform's `h1` hash, so `init -lockfile=readonly` then `validate` fails on macOS | Normal `init` adds the hash; lock file kept as shipped |
 
 ## Security review
@@ -57,4 +58,4 @@ Application lock files are unchanged to keep the course application intact. Do n
 - `npm audit --omit=dev` on the lock file: 77 findings (7 critical, 35 high, 21 moderate, 14 low). `react-scripts` is listed as a runtime dependency, so its build toolchain is counted.
 - `pip-audit` on the default requirements reported 43 findings across `flask`, `flask-cors`, `jinja2`, `pytest`, `uwsgi`, `werkzeug` and others.
 
-ECR scan-on-push is enabled in Terraform; no image scan has run yet.
+ECR scan-on-push on the deployed images (`cf1f8a3`): backend 1 critical, 12 high, 6 medium. The frontend scan completed and returned no severity counts; with an end-of-life Alpine base, do not read that as proof the image is free of vulnerabilities.
