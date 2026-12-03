@@ -224,6 +224,7 @@ jobs:
           API_URL: ${{ needs.build.outputs.api_url }}
         run: |
           npm install --prefix "$RUNNER_TEMP/e2e" --no-save --no-audit --no-fund playwright-core@1.64.1
+          node "$RUNNER_TEMP/e2e/node_modules/playwright-core/cli.js" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/e2e/node_modules" \
             node .github/scripts/frontend-e2e.cjs "$FRONTEND_URL" "$API_URL" "$RUNNER_TEMP/frontend.png"
           {
