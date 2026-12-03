@@ -11,11 +11,18 @@ async function main() {
   const { movies } = await (await fetch(`${api}/movies`)).json();
   if (!Array.isArray(movies) || movies.length === 0) throw new Error('backend returned no movies');
 
-  const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' });
+  // Use Playwright's pinned Chromium. Branded Chrome upgrades public http:// pages to HTTPS by default,
+  // which breaks against a load balancer that only listens on HTTP.
+  const browser = await chromium.launch({
+    channel: process.env.PW_CHANNEL || undefined,
+    executablePath: process.env.PW_EXECUTABLE || undefined,
+  });
   try {
     const page = await browser.newPage();
+    page.on('requestfailed', (r) => console.log(`request failed: ${r.url()} ${r.failure()?.errorText}`));
     // The bundle must call the URL it was built with; any other host means a wrong build argument.
     const listResponse = page.waitForResponse((r) => r.url() === `${api}/movies`, { timeout: 60000 });
+    listResponse.catch(() => {}); // awaited below; this stops it masking an earlier navigation error
     await page.goto(frontendUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     if (!(await listResponse).ok()) throw new Error('the browser request to /movies failed');
 
