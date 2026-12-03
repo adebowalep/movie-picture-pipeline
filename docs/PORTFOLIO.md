@@ -1,6 +1,6 @@
 # Project gallery
 
-Captured on 2026-12-03 from the live deployment, before the AWS resources were destroyed. Architecture and design are described in the [README](../README.md).
+Captured on 2026-12-03 from the live deployment on AWS. Architecture and design are described in the [README](../README.md).
 
 ## What was built
 
