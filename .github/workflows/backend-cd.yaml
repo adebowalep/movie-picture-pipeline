@@ -1,0 +1,196 @@
+name: Backend Continuous Deployment
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "starter/backend/**"
+      - ".github/workflows/backend-cd.yaml"
+      - ".github/actions/setup-backend/**"
+      - ".github/scripts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two deployments of this app at once, and never cancel one half way.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME || 'cluster' }}
+  ECR_REPOSITORY: backend
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up toolchain, restore cache and install dependencies
+        uses: ./.github/actions/setup-backend
+
+      - name: Run lint
+        working-directory: starter/backend
+        run: pipenv run lint
+
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up toolchain, restore cache and install dependencies
+        uses: ./.github/actions/setup-backend
+
+      - name: Run test
+        working-directory: starter/backend
+        run: pipenv run test
+
+  build:
+    name: Build and push
+    needs: [lint, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure AWS credentials from GitHub Secrets
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }} # only for temporary credentials
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push Docker image to ECR
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: starter/backend
+          push: true
+          provenance: false
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Verify the image is in ECR
+        run: |
+          aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
+            --image-ids imageTag="$GITHUB_SHA" \
+            --query 'imageDetails[0].{digest:imageDigest,tags:imageTags,pushed:imagePushedAt}' --output table
+
+  deploy:
+    name: Deploy to EKS
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure AWS credentials from GitHub Secrets
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }} # only for temporary credentials
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - name: Configure kubectl for the EKS cluster
+        run: aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION"
+
+      # The edit only changes the runner's checkout; nothing is committed back.
+      - name: Apply manifests with the new image tag
+        working-directory: starter/backend/k8s
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+        run: |
+          kustomize edit set image backend="$IMAGE"
+          kustomize build | kubectl apply -f -
+
+      - name: Wait for the rollout
+        run: kubectl rollout status deployment/backend -n default --timeout=300s
+
+      - name: Show workloads
+        run: |
+          kubectl get deployments -n default -o wide
+          kubectl get pods -n default -o wide
+          kubectl get svc -n default
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl describe deployment/backend -n default || true
+          kubectl describe pods -n default -l app=backend || true
+          kubectl logs -n default -l app=backend --tail=100 || true
+          kubectl get events -n default --sort-by=.lastTimestamp | tail -n 30 || true
+
+  verify:
+    name: Verify deployment
+    needs: [deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure AWS credentials from GitHub Secrets
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }} # only for temporary credentials
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - name: Configure kubectl for the EKS cluster
+        run: aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION"
+
+      - name: Check pod readiness and the running image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+        run: |
+          kubectl wait --for=condition=Available deployment/backend -n default --timeout=120s
+          running="$(kubectl get deployment/backend -n default -o jsonpath='{.spec.template.spec.containers[0].image}')"
+          echo "Running image: $running"
+          [[ "$running" == "$IMAGE" ]] || { echo "::error::expected $IMAGE"; exit 1; }
+
+      - name: Smoke test the movie API
+        id: smoke
+        run: |
+          url="$(.github/scripts/wait-for-lb.sh backend)"
+          .github/scripts/smoke-movies.sh "$url" 60 10
+          {
+            echo "### Backend deployed ✅"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- API: ${url}/movies"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report failure
+        if: failure()
+        run: |
+          echo "### Backend deployment verification failed ❌" >> "$GITHUB_STEP_SUMMARY"
+          echo "Roll back with: \`kubectl rollout undo deployment/backend -n default\`" >> "$GITHUB_STEP_SUMMARY"
+          kubectl logs -n default -l app=backend --tail=100 || true
