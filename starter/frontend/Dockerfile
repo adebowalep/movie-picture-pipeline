@@ -20,5 +20,8 @@ RUN npm run build
 # Expose the port used by the React app
 EXPOSE 3000
 
+# Run as the unprivileged user that ships with the Node image (uid 1000)
+USER node
+
 # Start the React app when the container starts
 CMD ["npm", "run", "serve"]

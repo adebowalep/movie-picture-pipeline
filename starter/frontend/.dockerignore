@@ -1,0 +1,9 @@
+# Keep the build context small and stop host files overriding the image's npm ci
+node_modules
+build
+coverage
+k8s
+.env
+.env.*
+npm-debug.log*
+.DS_Store

@@ -1,0 +1,10 @@
+k8s
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+.venv
+.coverage
+.env
+.env.*
+.DS_Store

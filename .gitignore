@@ -1,13 +1,39 @@
-# Terraform
+# Terraform (keep .terraform.lock.hcl committed)
 .terraform/
 *.tfstate
 *.tfstate.*
 tfplan
 *.tfplan
+*.tfvars
+crash.log
 
 # Node
 node_modules/
 build/
+coverage/
+npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.coverage
+
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*accessKeys*.csv
+*credentials*.csv
+aws-iam-authenticator
+kubeconfig
+
+# Archives and editor/OS noise
+*.zip
+.DS_Store
 
 # Scratch files from lab troubleshooting
 eks-describe.json
