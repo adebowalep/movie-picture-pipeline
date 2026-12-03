@@ -15,7 +15,7 @@ Captured on 2026-12-03 from the live deployment on AWS. Architecture and design 
 ![Deployed frontend with its load balancer address](../evidence/application/frontend-with-address-bar.png)
 ![Frontend listing movies](../evidence/portfolio/app/app-frontend-list.png)
 ![Movie details loaded from the API](../evidence/portfolio/app/app-frontend-details.png)
-![Backend movie list](../evidence/application/backend-movies-json-view.png)
+![Backend movie list with its load balancer address](../evidence/application/backend-movies-with-address-bar.png)
 ![Backend movie by ID](../evidence/portfolio/app/app-api-movie-by-id.png)
 
 ## CI/CD in GitHub Actions
@@ -73,6 +73,13 @@ The first frontend deployment passed every step except browser verification, alt
 ![ECR vulnerability scan](../evidence/portfolio/aws/12-ecr-vulnerability-scan.jpg)
 
 The scan reports 1 critical, 12 high and 6 medium findings in the backend image. The course application's dependencies were deliberately left unchanged; see the [audit](AUDIT.md).
+
+## Teardown
+
+All 24 Terraform resources were destroyed after capture, and direct checks found nothing left.
+
+![Clusters, repositories, load balancers, network and instances removed](../evidence/teardown/aws-resources-removed.jpg)
+![IAM entities, volumes, addresses and log groups removed](../evidence/teardown/iam-and-storage-removed.jpg)
 
 ## Pipeline logs
 

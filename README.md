@@ -10,12 +10,14 @@ CI/CD for a movie catalog web application: a React frontend and a Flask API, tes
 | **Verified locally** | Forced lint and test failures; Docker builds; `actionlint` and `shellcheck`; Kubernetes schema validation; `terraform fmt` and `validate` |
 | **Not demonstrated** | A deliberately failing run on GitHub; rollback |
 
-Deployment URLs during verification (they stop working once the AWS resources are destroyed):
+**The AWS resources were destroyed on 2026-12-03 after verification, so these URLs are offline.** They are listed to match the screenshots:
 
-- Frontend: <http://a3e0b5933d02342208e11e6dca2a827a-1149168430.us-east-1.elb.amazonaws.com>
-- Backend API: <http://a39bbd12c3c844c21943e03e907fdf7a-1562633969.us-east-1.elb.amazonaws.com/movies>
+- Frontend: `http://a3e0b5933d02342208e11e6dca2a827a-1149168430.us-east-1.elb.amazonaws.com`
+- Backend API: `http://a39bbd12c3c844c21943e03e907fdf7a-1562633969.us-east-1.elb.amazonaws.com/movies`
 
-![Frontend listing movies from the deployed backend](evidence/application/frontend-movie-list.jpg)
+![Frontend listing movies from the deployed backend](evidence/application/frontend-with-address-bar.png)
+
+![Backend API returning the movies](evidence/application/backend-movies-with-address-bar.png)
 
 Screenshots of the whole deployment are in the [project gallery](docs/PORTFOLIO.md).
 

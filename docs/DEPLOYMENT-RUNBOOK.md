@@ -177,9 +177,14 @@ Delete only resources belonging to this project.
 
 | Resource | Identifier | Created | Deleted |
 |---|---|---|---|
-| EKS cluster and node group | `cluster`, `udacity` | 2026-12-03 | |
-| VPC | tag `Name=udacity` | 2026-12-03 | |
-| ECR repositories | `frontend`, `backend` | 2026-12-03 | |
-| IAM user, policy, roles | `github-action-user`, `github-action-user-permission`, `eks_cluster_role`, `udacity-node-group` | 2026-12-03 | |
-| Load balancers (created by Kubernetes) | services `frontend`, `backend` | 2026-12-03 | |
-| `github-action-user` access key | created by hand | 2026-12-03 | |
+| EKS cluster and node group | `cluster`, `udacity` | 2026-12-03 | 2026-12-03 |
+| VPC | tag `Name=udacity` | 2026-12-03 | 2026-12-03 |
+| ECR repositories | `frontend`, `backend` | 2026-12-03 | 2026-12-03 |
+| IAM user, policy, roles | `github-action-user`, `github-action-user-permission`, `eks_cluster_role`, `udacity-node-group` | 2026-12-03 | 2026-12-03 |
+| Load balancers (created by Kubernetes) | services `frontend`, `backend` | 2026-12-03 | 2026-12-03 |
+| `github-action-user` access key | created by hand | 2026-12-03 | 2026-12-03 |
+| GitHub secrets | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 2026-12-03 | 2026-12-03 |
+
+`terraform apply` of the destroy plan reported 24 destroyed and the state was then empty. Follow-up checks in `us-east-1` found no EKS clusters, ECR repositories, load balancers, project VPC, instances, `k8s-elb-*` security groups, volumes, Elastic IPs or cluster log groups; the IAM user, policy and roles no longer exist.
+
+Without the secrets and the infrastructure, any new run of a deployment workflow will fail. To redeploy, repeat steps 2 to 4.

@@ -1,6 +1,6 @@
 # Rubric compliance
 
-Assessed 2026-12-03 after deployment to AWS.
+Assessed 2026-12-03 against the live deployment on AWS, which was destroyed afterwards ([teardown record](DEPLOYMENT-RUNBOOK.md#resource-record)). Evidence below is what was captured while it ran.
 
 - **PASS**: verified, with the evidence listed.
 - **NOT VERIFIED** / **BLOCKED** / **FAIL**: none of the mandatory criteria at present.
@@ -72,7 +72,7 @@ One earlier [Frontend CD run](https://github.com/adebowalep/movie-picture-pipeli
 | AWS credentials from Secrets, none hard-coded | PASS | `configure-aws-credentials` reads `secrets.*` | |
 | `amazon-ecr-login` and image push tagged with SHA | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040); [image tags](../evidence/aws-ecr/backend-image-tags.jpg) | |
 | Kustomize deployment to EKS with `kubectl` | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040); [workloads and rollout](../evidence/kubernetes/workloads-and-rollout.jpg) | |
-| Working `/movies` endpoint | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040) smoke test; [JSON response](../evidence/application/backend-movies-json-view.png) | Screenshot with URL bar |
+| Working `/movies` endpoint | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040) smoke test; [screenshot with address bar](../evidence/application/backend-movies-with-address-bar.png) | |
 | Runs without errors | PASS | [push run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47203321040), [manual run](https://github.com/adebowalep/movie-picture-pipeline/actions/runs/47204905250): all jobs green; [screenshot](../evidence/backend-cd/push-run.jpg) | |
 
 ## Security and evidence

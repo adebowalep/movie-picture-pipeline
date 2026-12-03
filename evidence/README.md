@@ -9,9 +9,10 @@ Only genuine captures belong here. What to capture is listed in the [runbook](..
 | `aws-ecr/` | Repositories and SHA-tagged images |
 | `aws-eks/` | Active cluster and ready node |
 | `kubernetes/` | Nodes, deployments, pods, rollout status, services |
-| `application/` | Deployed `/movies` response and frontend list; `frontend-with-address-bar.png` shows the deployed URL (a personal bookmark is hidden); `local-docker-frontend.png` is the earlier **local** run |
+| `application/` | Deployed `/movies` response and frontend list; `*-with-address-bar.png` show the deployed URLs (a personal bookmark is hidden); `local-docker-frontend.png` is the earlier **local** run |
 | `portfolio/` | Captioned set shown in the [project gallery](../docs/PORTFOLIO.md) |
+| `teardown/` | Checks showing the AWS resources were removed |
 | `pipeline-logs/` | Filtered excerpts from the GitHub Actions logs |
 | `local-verification/` | Logs from local container runs |
 
-Screenshots taken in an embedded browser do not show the address bar; the URLs are listed in the root README.
+The infrastructure was destroyed on 2026-12-03; these captures are the record of the live deployment.
